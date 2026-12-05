@@ -99,7 +99,7 @@ def calendar_page(request):
 
 def calendar_events(request):
     # Only events whose post is approved
-    events = Event.objects.filter(post__status="approved").select_related("post")
+    events = Event.objects.filter(post__in=Post.objects.public()).select_related("post")
 
     data = []
     for event in events:
@@ -122,9 +122,7 @@ def calendar_events(request):
   
 def home(request):
     # Get approved posts, newest first
-    posts = Post.objects.filter(
-        status="approved"
-    ).order_by("-created_at")
+    posts = Post.objects.public().order_by("-created_at")
 
     # Get all categories
     categories = Category.objects.all()
@@ -144,10 +142,7 @@ def category_posts(request, category_id):
     category = get_object_or_404(Category, pk=category_id)
 
     # Get approved posts in this category
-    posts = Post.objects.filter(
-        category=category,
-        status="approved"
-    ).order_by("-created_at")
+    posts = Post.objects.public().filter(category=category).order_by("-created_at")
 
     return render(
         request,
