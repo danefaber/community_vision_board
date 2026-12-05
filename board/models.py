@@ -2,6 +2,7 @@
 import uuid
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 
@@ -14,6 +15,12 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+
+class PostQuerySet(models.QuerySet):
+    def public(self):
+        #posts the public can see: approved, not resolved, not expired.
+        now = timezone.now()
+        return self.filter(status="approved", is_resolved=False).filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now))
 
 
 class Post(models.Model):
@@ -54,6 +61,7 @@ class Post(models.Model):
         default="pending",
     )
 
+    rejection_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(null=True, blank=True)
     # Mark-as-resolved (found pet, filled job, finished event).
@@ -65,6 +73,8 @@ class Post(models.Model):
        unique=True,
        editable=False,
     )
+    
+    objects = PostQuerySet.as_manager()
     
     def clean(self):
         if self.contact_method == "phone" and not self.contact_phone:
@@ -143,6 +153,11 @@ class PostReport(models.Model):
 class Subscriber(models.Model):
     email = models.EmailField(unique=True)
     active = models.BooleanField(default=True)
+    categories = models.ManyToManyField(
+        Category,
+        blank=True,
+        related_name="subscribers",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
