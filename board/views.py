@@ -99,6 +99,7 @@ def edit_post(request, token):
                 edited_post.status = "pending"
                 edited_post.rejection_reason = ""
                 edited_post.save()
+                form.save_event(edited_post)
 
                 messages.success(
                     request,
