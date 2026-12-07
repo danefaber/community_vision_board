@@ -17,9 +17,8 @@ from .subscribe_forms import SubscribeForm
 @require_http_methods(["GET", "POST"])
 def report_post(request, post_id):
     post = get_object_or_404(
-        Post,
+        Post.objects.public(),
         pk=post_id,
-        status="approved"
     )
 
     if request.method == "POST":
