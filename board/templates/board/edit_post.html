@@ -9,6 +9,33 @@
 <body>
     <h1>Edit Your Post</h1>
 
+{% if post.status == "rejected" %}
+    <div style="background-color: #ffe5e5; padding: 15px; border: 1px solid #cc0000; margin-bottom: 15px;">
+        <h3>Your post was rejected.</h3>
+
+        {% if post.rejection_reason %}
+            <p>
+                <strong>Reason:</strong>
+                {{ post.rejection_reason }}
+            </p>
+        {% endif %}
+
+        <p>
+            You can update your post below and
+            submit it for another moderator review.
+        </p>
+    </div>
+{% endif %}
+
+    {% if post.is_resolved %}
+    <p><strong>This post has been marked as resolved.</strong></p>
+    {% elif post.status == "approved" %}
+    <form method="post" action="{% url 'board:resolve_post' post.edit_token %}">
+        {% csrf_token %}
+        <button type="submit">Mark as Resolved</button>
+    </form>
+    {% endif %}
+
     <p>
         Update your post information below.
         Changes will be sent to a moderator for approval

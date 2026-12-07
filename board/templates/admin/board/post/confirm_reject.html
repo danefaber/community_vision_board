@@ -1,0 +1,63 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+
+
+<p>
+    You are about to reject the following posts.
+    Please provide a reason for the rejection.
+</p>
+
+<ul>
+    {% for post in posts %}
+        <li>{{ post.title }}</li>
+    {% endfor %}
+</ul>
+
+{% if error %}
+    <p class="errornote">{{ error }}</p>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+
+    <input type="hidden" name="action"
+           value="reject_posts">
+
+    <input type="hidden" name="select_across"
+           value="0">
+
+    <input type="hidden" name="confirm_reject"
+           value="yes">
+
+    {% for post in posts %}
+        <input type="hidden" name="_selected_action"
+               value="{{ post.pk }}">
+    {% endfor %}
+
+    <p>
+        <label for="rejection_reason">
+            <strong>Rejection Reason:</strong>
+        </label>
+    </p>
+
+    <p>
+        <textarea id="rejection_reason"
+                  name="rejection_reason"
+                  rows="5"
+                  cols="60"
+                  required
+                  placeholder="Explain why the post is being rejected."></textarea>
+    </p>
+
+    <button type="submit" class="default">
+        Confirm Rejection
+    </button>
+
+    <a href="{% url 'admin:board_post_changelist' %}">
+        Cancel
+    </a>
+
+</form>
+
+{% endblock %}

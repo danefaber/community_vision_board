@@ -12,31 +12,58 @@ from .post_forms import PostForm
 from .post_limits import PostRateLimitExceeded
 from .post_submission import CaptchaVerificationFailed, submit_post
 from .report_forms import PostReportForm
+from .report_limits import (
+    ReportRateLimitExceeded,
+    create_report_with_rate_limit,
+)
+from .spam_protection import verify_recaptcha
 from .subscribe_forms import SubscribeForm
 
 @require_http_methods(["GET", "POST"])
 def report_post(request, post_id):
     post = get_object_or_404(
-        Post,
+        Post.objects.public(),
         pk=post_id,
-        status="approved"
     )
 
     if request.method == "POST":
         form = PostReportForm(request.POST)
 
         if form.is_valid():
-            report = form.save(commit=False)
-            report.post = post
-            report.status = "pending"
-            report.save()
-
-            messages.success(
-                request,
-                "Your report was submitted for moderator review."
+            captcha_response = request.POST.get(
+                "g-recaptcha-response", ""
             )
 
-            return redirect("board:home")
+            if not verify_recaptcha(captcha_response):
+                form.add_error(
+                    None,
+                    "Please complete the CAPTCHA."
+                )
+            else:
+                def save_report():
+                    report = form.save(commit=False)
+                    report.post = post
+                    report.status = "pending"
+                    report.save()
+                    return report
+
+                try:
+                    create_report_with_rate_limit(
+                        request,
+                        save_report,
+                    )
+                except ReportRateLimitExceeded:
+                    form.add_error(
+                        None,
+                        "You've reached the limit of 5 reports per hour. Try again later."
+                    )
+                else:
+                    messages.success(
+                        request,
+                        "Your report was submitted for moderator review."
+                    )
+
+                    return redirect("board:home")
 
     else:
         form = PostReportForm()
@@ -47,6 +74,7 @@ def report_post(request, post_id):
         {
             "post": post,
             "form": form,
+            "recaptcha_site_key": settings.RECAPTCHA_SITE_KEY,
         }
     )
 
@@ -66,6 +94,7 @@ def edit_post(request, token):
 
                 # Edits must be reviewed by a moderator.
                 edited_post.status = "pending"
+                edited_post.rejection_reason = ""
                 edited_post.save()
 
                 messages.success(
@@ -92,10 +121,51 @@ def edit_post(request, token):
         }
     )
 
+@require_http_methods(["POST"])
+def resolve_post(request, token):
+    post = get_object_or_404(Post, edit_token=token)
+
+    if post.status != "approved":
+        messages.warning(
+            request,
+            "Only approved posts can be marked as resolved."
+        )
+    elif post.is_resolved:
+        messages.info(request, "This post is already resolved.")
+    else:
+        post.is_resolved = True
+        post.save(update_fields=["is_resolved"])
+
+        messages.success(
+            request,
+            "Your post has been marked as resolved."
+        )
+
+    return redirect("board:edit_post", token=post.edit_token)
 
 def calendar_page(request):
     return render(request, "board/calendar.html")
 
+def completed_events(request):
+    events = Event.objects.filter(
+        post__status="approved",
+        post__is_resolved=True
+    ).select_related("post").order_by("-post__resolved_at")
+
+    other_posts = Post.objects.filter(
+        status="approved",
+        is_resolved=True,
+        event__isnull=True
+    ).order_by("-resolved_at")
+
+    return render(
+        request,
+        "board/completed_events.html",
+        {
+            "events": events,
+            "other_posts": other_posts,
+        }
+    )
 
 def calendar_events(request):
     # Only events whose post is approved
