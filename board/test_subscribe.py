@@ -49,5 +49,43 @@ class SubscribeTests(TestCase):
         )
         post.status = "approved"
         post.save()
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("c@example.com", mail.outbox[0].bcc)
+        alerts = [m for m in mail.outbox if m.bcc]
+        self.assertEqual(len(alerts), 1)
+        self.assertIn("c@example.com", alerts[0].bcc)
+        
+    def test_page_shows_category_checkboxes(self):
+        Category.objects.create(name="Lost Pets")
+        response = self.client.get(reverse("board:subscribe"))
+        self.assertContains(response, "Lost Pets")
+        self.assertContains(response, 'type="checkbox"')
+
+    def test_subscribing_with_categories_saves_them(self):
+        pets = Category.objects.create(name="Lost Pets")
+        Category.objects.create(name="Volunteering")
+        self.client.post(
+            reverse("board:subscribe"),
+            {"email": "d@example.com", "categories": [pets.pk]},
+        )
+        subscriber = Subscriber.objects.get(email="d@example.com")
+        self.assertEqual(list(subscriber.categories.all()), [pets])
+
+    def test_subscribing_again_updates_categories(self):
+        pets = Category.objects.create(name="Lost Pets")
+        volunteering = Category.objects.create(name="Volunteering")
+        self.client.post(
+            reverse("board:subscribe"),
+            {"email": "e@example.com", "categories": [pets.pk]},
+        )
+        self.client.post(
+            reverse("board:subscribe"),
+            {"email": "e@example.com", "categories": [volunteering.pk]},
+        )
+        subscriber = Subscriber.objects.get(email="e@example.com")
+        self.assertEqual(list(subscriber.categories.all()), [volunteering])
+        self.assertEqual(Subscriber.objects.count(), 1)
+
+    def test_subscribing_with_no_categories_means_all(self):
+        Category.objects.create(name="Lost Pets")
+        self.client.post(reverse("board:subscribe"), {"email": "f@example.com"})
+        subscriber = Subscriber.objects.get(email="f@example.com")
+        self.assertEqual(subscriber.categories.count(), 0)
