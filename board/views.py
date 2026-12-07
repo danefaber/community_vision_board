@@ -12,6 +12,7 @@ from .post_forms import PostForm
 from .post_limits import PostRateLimitExceeded
 from .post_submission import CaptchaVerificationFailed, submit_post
 from .report_forms import PostReportForm
+from .spam_protection import verify_recaptcha
 from .subscribe_forms import SubscribeForm
 
 @require_http_methods(["GET", "POST"])
@@ -25,17 +26,27 @@ def report_post(request, post_id):
         form = PostReportForm(request.POST)
 
         if form.is_valid():
-            report = form.save(commit=False)
-            report.post = post
-            report.status = "pending"
-            report.save()
-
-            messages.success(
-                request,
-                "Your report was submitted for moderator review."
+            captcha_response = request.POST.get(
+                "g-recaptcha-response", ""
             )
 
-            return redirect("board:home")
+            if not verify_recaptcha(captcha_response):
+                form.add_error(
+                    None,
+                    "Please complete the CAPTCHA."
+                )
+            else:
+                report = form.save(commit=False)
+                report.post = post
+                report.status = "pending"
+                report.save()
+
+                messages.success(
+                    request,
+                    "Your report was submitted for moderator review."
+                )
+
+                return redirect("board:home")
 
     else:
         form = PostReportForm()
@@ -46,6 +57,7 @@ def report_post(request, post_id):
         {
             "post": post,
             "form": form,
+            "recaptcha_site_key": settings.RECAPTCHA_SITE_KEY,
         }
     )
 
