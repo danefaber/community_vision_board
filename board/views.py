@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 from .edit_forms import PostEditForm
 from .edit_links import send_edit_link
@@ -147,7 +147,11 @@ def resolve_post(request, token):
     return redirect("board:edit_post", token=post.edit_token)
 
 def calendar_page(request):
-    return render(request, "board/calendar.html")
+    return render(
+        request,
+        "board/calendar.html",
+        {"categories": Category.objects.order_by("name")},
+    )
 
 def completed_events(request):
     events = Event.objects.filter(
@@ -174,6 +178,11 @@ def calendar_events(request):
     # Only events whose post is approved
     events = Event.objects.filter(post__in=Post.objects.public()).select_related("post")
 
+    # Optional ?category=<id> filter from the dropdown on the calendar page
+    category = request.GET.get("category", "")
+    if category.isdigit():
+        events = events.filter(post__category_id=int(category))
+
     data = []
     for event in events:
         item = {
@@ -191,8 +200,44 @@ def calendar_events(request):
         data.append(item)
 
     return JsonResponse(data, safe=False)
-  
-  
+
+
+def event_conflicts(request):
+    # Public events that start on ?date=YYYY-MM-DD (local time).
+    # Used by the "Create a Post" form to warn about busy days. Never errors.
+    try:
+        day = datetime.strptime(request.GET.get("date", ""), "%Y-%m-%d").date()
+    except ValueError:
+        return JsonResponse([], safe=False)
+
+    day_start = timezone.make_aware(datetime.combine(day, time.min))
+    day_end = timezone.make_aware(datetime.combine(day + timedelta(days=1), time.min))
+
+    events = (
+        Event.objects.filter(
+            post__in=Post.objects.public(),
+            start_time__gte=day_start,
+            start_time__lt=day_end,
+        )
+        .select_related("post")
+        .order_by("start_time")
+    )
+
+    data = []
+    for event in events:
+        try:
+            url = reverse("board:post_detail", args=[event.post.id])
+        except NoReverseMatch:
+            url = None
+        data.append({
+            "title": event.post.title,
+            # "07:00 PM" -> "7:00 PM" (%-I doesn't work on Windows)
+            "time": timezone.localtime(event.start_time).strftime("%I:%M %p").lstrip("0"),
+            "url": url,
+        })
+
+    return JsonResponse(data, safe=False)
+
 
 def home(request):
     posts = Post.objects.public()
