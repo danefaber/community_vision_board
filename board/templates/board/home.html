@@ -15,14 +15,14 @@
     </p>
 
     <p style="display: flex; gap: 12px; flex-wrap: wrap;">
-    <a class="btn" href="{% url 'board:calendar' %}">
-        Community Calendar
-    </a>
+        <a class="btn" href="{% url 'board:calendar' %}">
+            Community Calendar
+        </a>
 
-    <a class="btn" href="{% url 'board:subscribe' %}">
-        Get Email Updates
-    </a>
-</p>
+        <a class="btn" href="{% url 'board:subscribe' %}">
+            Get Email Updates
+        </a>
+    </p>
 
 </div>
 
@@ -50,11 +50,58 @@
 
     <h2>Community Posts</h2>
 
+    <div class="content-card">
+        <form method="get" action="{% url 'board:home' %}">
+
+            <p>
+                <label for="q">Keyword:</label>
+                <input type="text" id="q" name="q" value="{{ q }}"
+                    placeholder="Search posts">
+            </p>
+
+            <p>
+                <label for="category">Category:</label>
+                <select id="category" name="category">
+                    <option value="">All categories</option>
+
+                    {% for category in categories %}
+                        <option value="{{ category.id }}"
+                            {% if selected_category == category.id|stringformat:"s" %}
+                                selected
+                            {% endif %}>
+                            {{ category.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </p>
+
+            <p>
+                <label for="date">Event Date:</label>
+                <input type="date" id="date" name="date" value="{{ date }}">
+            </p>
+
+            <p>
+                <label for="location">Location:</label>
+                <input type="text" id="location" name="location"
+                    value="{{ location }}" placeholder="Enter location">
+            </p>
+
+            <button type="submit">Search</button>
+
+            <a href="{% url 'board:home' %}">Clear filters</a>
+
+        </form>
+    </div>
+
     {% for post in posts %}
 
         <div class="content-card" style="margin-bottom: 20px;">
 
-            <h3>{{ post.title }}</h3>
+            <h3>
+                <a href="{% url 'board:post_detail' post.id %}">
+                    {{ post.title }}
+                </a>
+            </h3>
 
             <p>{{ post.description }}</p>
 
@@ -99,7 +146,8 @@
     {% empty %}
 
         <div class="content-card">
-            <p>No approved posts are available yet.</p>
+            <p>No posts found.</p>
+            <a href="{% url 'board:home' %}">Clear filters</a>
         </div>
 
     {% endfor %}

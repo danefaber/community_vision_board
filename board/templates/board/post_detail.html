@@ -1,0 +1,72 @@
+
+{% extends "board/base.html" %}
+
+{% block title %}{{ post.title }} | Community Vision Board{% endblock %}
+
+{% block content %}
+
+<div class="content-card">
+
+    <h1>{{ post.title }}</h1>
+
+    <p>{{ post.description }}</p>
+
+    <p>
+        <strong>Category:</strong>
+        {{ post.category.name }}
+    </p>
+
+    {% if post.location %}
+        <p>
+            <strong>Location:</strong>
+            {{ post.location }}
+        </p>
+    {% endif %}
+
+    {% if post.event %}
+        <p>
+            <strong>Event Start:</strong>
+            {{ post.event.start_time|date:"M d, Y, g:i A" }}
+        </p>
+
+        {% if post.event.end_time %}
+            <p>
+                <strong>Event End:</strong>
+                {{ post.event.end_time|date:"M d, Y, g:i A" }}
+            </p>
+        {% endif %}
+    {% endif %}
+
+    <p>
+        <strong>Contact:</strong>
+        {% if post.contact_method == "email" %}
+            <a href="mailto:{{ post.contact_email }}">
+                {{ post.contact_email }}
+            </a>
+        {% elif post.contact_method == "phone" %}
+            <a href="tel:{{ post.contact_phone }}">
+                {{ post.contact_phone }}
+            </a>
+        {% endif %}
+    </p>
+
+    <p>
+        <strong>Posted:</strong>
+        {{ post.created_at|date:"M d, Y" }}
+    </p>
+
+    <p>
+        <a href="{% url 'board:report_post' post.id %}">
+            Report this post
+        </a>
+    </p>
+
+    <p>
+        <a href="{% url 'board:home' %}">
+            Back to Home
+        </a>
+    </p>
+
+</div>
+
+{% endblock %}
