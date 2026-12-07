@@ -20,6 +20,8 @@
     <button type="submit">Submit Post</button>
 </form>
 
+{% include "board/_conflict_warning.html" %}
+
 <p>
     <a href="{% url 'board:home' %}">Back to Home</a>
 </p>
