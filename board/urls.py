@@ -24,6 +24,7 @@ urlpatterns = [
         views.resolve_post,
         name="resolve_post",
     ),
+    path("posts/<int:post_id>/", views.post_detail, name="post_detail",),
     path("completed-events/", views.completed_events, name="completed_events"),
     path("calendar/", views.calendar_page, name="calendar"),
     path("calendar/events/", views.calendar_events, name="calendar_events"),

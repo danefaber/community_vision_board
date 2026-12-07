@@ -222,6 +222,19 @@ def category_posts(request, category_id):
             "posts": posts,
         }
     )
+
+def post_detail(request, post_id):
+    post = get_object_or_404(
+        Post,
+        pk=post_id,
+        status="approved"
+    )
+
+    return render(
+        request,
+        "board/post_detail.html",
+        {"post": post}
+    )
   
   
 def submit_post_view(request):
