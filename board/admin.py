@@ -12,6 +12,8 @@ from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html
 from django.db.models import Count
+from datetime import timedelta
+from django.utils import timezone
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
@@ -111,15 +113,24 @@ class PostAdmin(admin.ModelAdmin):
         description="Approve selected pending posts",
         permissions=["change"],
     )
+    
     def approve_posts(self, request, queryset):
         posts = queryset.filter(status="pending")
         count = 0
 
         for post in posts:
             post.status = "approved"
-            post.save(update_fields=["status"])
+
+            try:
+                event = post.event
+                post.expires_at = event.end_time or event.start_time
+            except Event.DoesNotExist:
+                post.expires_at = timezone.now() + timedelta(days=30)
+
+            post.save(update_fields=["status", "expires_at"])
             self.log_change(request, post, "Approved pending post.")
             count += 1
+
         if count:
             self.message_user(
                 request,
