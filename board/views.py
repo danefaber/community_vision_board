@@ -117,6 +117,26 @@ def resolve_post(request, token):
 def calendar_page(request):
     return render(request, "board/calendar.html")
 
+def completed_events(request):
+    events = Event.objects.filter(
+        post__status="approved",
+        post__is_resolved=True
+    ).select_related("post").order_by("-post__resolved_at")
+
+    other_posts = Post.objects.filter(
+        status="approved",
+        is_resolved=True,
+        event__isnull=True
+    ).order_by("-resolved_at")
+
+    return render(
+        request,
+        "board/completed_events.html",
+        {
+            "events": events,
+            "other_posts": other_posts,
+        }
+    )
 
 def calendar_events(request):
     # Only events whose post is approved
