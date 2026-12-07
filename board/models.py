@@ -177,3 +177,18 @@ class PostSubmissionLock(models.Model):
         max_length=64,
         unique=True,
     )
+class ReportSubmissionRecord(models.Model):
+    ip_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["ip_hash", "created_at"]),
+        ]
+
+
+class ReportSubmissionLock(models.Model):
+    ip_hash = models.CharField(
+        max_length=64,
+        unique=True,
+    )

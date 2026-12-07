@@ -12,6 +12,10 @@ from .post_forms import PostForm
 from .post_limits import PostRateLimitExceeded
 from .post_submission import CaptchaVerificationFailed, submit_post
 from .report_forms import PostReportForm
+from .report_limits import (
+    ReportRateLimitExceeded,
+    create_report_with_rate_limit,
+)
 from .spam_protection import verify_recaptcha
 from .subscribe_forms import SubscribeForm
 
@@ -36,17 +40,30 @@ def report_post(request, post_id):
                     "Please complete the CAPTCHA."
                 )
             else:
-                report = form.save(commit=False)
-                report.post = post
-                report.status = "pending"
-                report.save()
+                def save_report():
+                    report = form.save(commit=False)
+                    report.post = post
+                    report.status = "pending"
+                    report.save()
+                    return report
 
-                messages.success(
-                    request,
-                    "Your report was submitted for moderator review."
-                )
+                try:
+                    create_report_with_rate_limit(
+                        request,
+                        save_report,
+                    )
+                except ReportRateLimitExceeded:
+                    form.add_error(
+                        None,
+                        "You've reached the limit of 5 reports per hour. Try again later."
+                    )
+                else:
+                    messages.success(
+                        request,
+                        "Your report was submitted for moderator review."
+                    )
 
-                return redirect("board:home")
+                    return redirect("board:home")
 
     else:
         form = PostReportForm()
