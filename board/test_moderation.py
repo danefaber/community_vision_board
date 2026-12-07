@@ -149,3 +149,55 @@ class ModeratorReportingTests(TestCase):
 
             self.assertEqual(self.report.status, status)
             self.assertEqual(self.post.status, "approved")
+    def test_report_links_to_associated_post(self):
+        post_url = reverse(
+            "admin:board_post_change",
+            args=[self.post.pk],
+        )
+
+        response = self.client.get(self.queue_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{post_url}"')
+
+    def test_post_links_to_associated_reports(self):
+        posts_url = reverse("admin:board_post_changelist")
+
+        reports_url = (
+            f"{self.queue_url}?post__id__exact={self.post.pk}"
+        )
+
+        response = self.client.get(posts_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{reports_url}"')
+        self.assertContains(response, "View Reports (1)")
+
+    def test_reports_filtered_by_post(self):
+        other_post = Post.objects.create(
+            title="Unrelated Test Post",
+            description="Testing report filtering.",
+            category=self.category,
+            contact_email="test@example.com",
+            status="approved",
+        )
+
+        PostReport.objects.create(
+            post=other_post,
+            reason="Spam",
+            status="pending",
+        )
+
+        response = self.client.get(
+            self.queue_url,
+            {"post__id__exact": self.post.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.post.title)
+        self.assertNotContains(response, other_post.title)
+
+        self.assertEqual(
+            response.context["cl"].result_count,
+            1,
+        )

@@ -1,4 +1,3 @@
-
 from django.contrib import admin
 from django import forms
 from .models import (
@@ -10,6 +9,9 @@ from .models import (
     Subscriber,
 )
 from django.template.response import TemplateResponse
+from django.urls import reverse
+from django.utils.html import format_html
+from django.db.models import Count
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
@@ -36,12 +38,48 @@ class PostAdminForm(forms.ModelForm):
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
     form = PostAdminForm
-    list_display = ("title", "category", "status", "is_resolved", "created_at")
+    list_display = (
+        "title",
+        "category",
+        "status",
+        "is_resolved",
+        "report_count",
+        "created_at",
+    )
     list_filter = ("status", "is_resolved", "category")
     search_fields = ("title", "description", "location")
     ordering = ("created_at",)
-    readonly_fields = ("created_at", "resolved_at")
+    readonly_fields = ("created_at", "resolved_at", "report_count")
     actions = ("approve_posts", "reject_posts", "resolve_posts")
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+
+        return queryset.annotate(
+            total_reports=Count("reports")
+        )
+
+    @admin.display(description="Reports", ordering="total_reports")
+    def report_count(self, obj):
+        if not obj or not obj.pk:
+            return "-"
+
+        count = getattr(obj, "total_reports", None)
+
+        if count is None:
+            count = obj.reports.count()
+
+        if count == 0:
+            return "0"
+
+        url = reverse("admin:board_postreport_changelist")
+        url = f"{url}?post__id__exact={obj.pk}"
+
+        return format_html(
+            '<a href="{}">View Reports ({})</a>',
+            url,
+            count,
+        )
 
     @admin.action(description="Mark selected posts as resolved", permissions=["change"])
     def resolve_posts(self, request, queryset):
@@ -163,10 +201,28 @@ class VolunteerSignupAdmin(admin.ModelAdmin):
 
 @admin.register(PostReport)
 class PostReportAdmin(admin.ModelAdmin):
-    list_display = ("post", "reason", "status", "created_at")
+    list_display = ("id", "post_link", "reason", "status", "created_at")
+    list_display_links = ("id",)
     list_filter = ("status",)
-    readonly_fields = ("post", "reason", "details", "status", "created_at")
+    list_select_related = ("post",)
+    readonly_fields = ("post", "post_link", "reason", "details", "status", "created_at")
     actions = ("dismiss_reports", "hide_reported_posts")
+
+    @admin.display(description="Reported Post")
+    def post_link(self, obj):
+        if not obj or not obj.post_id:
+            return "-"
+
+        url = reverse(
+            "admin:board_post_change",
+            args=[obj.post_id],
+        )
+
+        return format_html(
+            '<a href="{}">{}</a>',
+            url,
+            obj.post.title,
+        )
 
     @admin.action(description="Dismiss reports (keep posts visible)")
     def dismiss_reports(self, request, queryset):
