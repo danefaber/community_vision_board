@@ -28,6 +28,7 @@ urlpatterns = [
     path("completed-events/", views.completed_events, name="completed_events"),
     path("calendar/", views.calendar_page, name="calendar"),
     path("calendar/events/", views.calendar_events, name="calendar_events"),
+    path("calendar/conflicts/", views.event_conflicts, name="event_conflicts"),
     path(
         "categories/<int:category_id>/",
         views.category_posts,

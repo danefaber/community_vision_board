@@ -1,0 +1,110 @@
+{% comment %}
+  Scheduling conflict warning for the "Create a Post" form.
+  Usage: {% include "board/_conflict_warning.html" %} anywhere on a page that has
+  the #id_event_start input. Warning only - it never blocks submitting.
+{% endcomment %}
+<style>
+    .conflict-warning {
+        background: #fff4e5;
+        border: 1px solid #f0ad4e;
+        border-left: 5px solid #f0ad4e;
+        border-radius: 6px;
+        color: #663c00;
+        padding: 12px 16px;
+        margin: 8px 0 16px;
+    }
+    .conflict-warning ul {
+        margin: 6px 0 0;
+        padding-left: 20px;
+    }
+    .conflict-warning a {
+        color: #8a4b00;
+    }
+</style>
+
+<div id="conflict-warning" class="conflict-warning" role="status" aria-live="polite" hidden>
+    <strong id="conflict-warning-text"></strong>
+    <ul id="conflict-warning-list"></ul>
+</div>
+
+<script>
+(function () {
+    var input = document.getElementById("id_event_start");
+    var box = document.getElementById("conflict-warning");
+    if (!input || !box) {
+        return;
+    }
+
+    var text = document.getElementById("conflict-warning-text");
+    var list = document.getElementById("conflict-warning-list");
+    var endpoint = "{% url 'board:event_conflicts' %}";
+    var latestRequest = 0;
+
+    // Show the warning right under the date field, wherever the include line is.
+    var fieldWrapper = input.closest("p") || input;
+    fieldWrapper.insertAdjacentElement("afterend", box);
+
+    function hide() {
+        box.hidden = true;
+        list.innerHTML = "";
+    }
+
+    function formatDay(dateStr) {
+        // "2026-03-14" -> "Sat, Mar 14" (built from parts so it stays in local time)
+        var parts = dateStr.split("-");
+        var day = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return day.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    function show(dateStr, events) {
+        var count = events.length;
+        text.textContent = "Heads up: " + count + " other " +
+            (count === 1 ? "event is" : "events are") +
+            " already on " + formatDay(dateStr) + ":";
+
+        list.innerHTML = "";
+        events.forEach(function (event) {
+            var li = document.createElement("li");
+            var label = event.title + " (" + event.time + ")";
+            if (event.url) {
+                var link = document.createElement("a");
+                link.href = event.url;
+                link.target = "_blank";
+                link.rel = "noopener";
+                link.textContent = label;
+                li.appendChild(link);
+            } else {
+                li.textContent = label;
+            }
+            list.appendChild(li);
+        });
+
+        box.hidden = false;
+    }
+
+    input.addEventListener("change", function () {
+        var dateStr = (input.value || "").split("T")[0];
+        var requestId = ++latestRequest;
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+            hide();
+            return;
+        }
+
+        fetch(endpoint + "?date=" + encodeURIComponent(dateStr))
+            .then(function (response) { return response.ok ? response.json() : []; })
+            .then(function (events) {
+                // Ignore answers for a date the user already changed away from.
+                if (requestId !== latestRequest) {
+                    return;
+                }
+                if (events.length) {
+                    show(dateStr, events);
+                } else {
+                    hide();
+                }
+            })
+            .catch(hide);
+    });
+})();
+</script>
