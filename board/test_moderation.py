@@ -98,6 +98,20 @@ class ModeratorReportingTests(TestCase):
 
         data["confirm_hide"] = "yes"
 
+        # Confirmation without a reason must fail.
+        response = self.client.post(self.queue_url, data)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "A rejection reason is required.")
+
+        self.report.refresh_from_db()
+        self.post.refresh_from_db()
+
+        self.assertEqual(self.report.status, "pending")
+        self.assertEqual(self.post.status, "approved")
+
+        # Confirmation with a valid reason must succeed.
+        data["rejection_reason"] = "Post violates community guidelines."
+
         response = self.client.post(self.queue_url, data)
 
         self.assertEqual(response.status_code, 302)
@@ -107,6 +121,10 @@ class ModeratorReportingTests(TestCase):
 
         self.assertEqual(self.report.status, "reviewed")
         self.assertEqual(self.post.status, "rejected")
+        self.assertEqual(
+            self.post.rejection_reason,
+            "Post violates community guidelines."
+        )
 
     def test_completed_reports_cannot_be_reprocessed(self):
         for status in ("dismissed", "reviewed"):

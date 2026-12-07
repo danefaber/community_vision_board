@@ -66,6 +66,7 @@ def edit_post(request, token):
 
                 # Edits must be reviewed by a moderator.
                 edited_post.status = "pending"
+                edited_post.rejection_reason = ""
                 edited_post.save()
 
                 messages.success(

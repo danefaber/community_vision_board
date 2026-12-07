@@ -1,5 +1,6 @@
 
 from django.contrib import admin
+from django import forms
 from .models import (
     Category,
     Post,
@@ -14,9 +15,27 @@ from django.template.response import TemplateResponse
 class CategoryAdmin(admin.ModelAdmin):
     list_display = ("name",)
     search_fields = ("name",)
+class PostAdminForm(forms.ModelForm):
+    class Meta:
+        model = Post
+        fields = "__all__"
 
+    def clean(self):
+        cleaned_data = super().clean()
+
+        status = cleaned_data.get("status")
+        reason = (cleaned_data.get("rejection_reason") or "").strip()
+
+        if status == "rejected" and not reason:
+            self.add_error(
+                "rejection_reason",
+                "A rejection reason is required."
+            )
+
+        return cleaned_data
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
+    form = PostAdminForm
     list_display = ("title", "category", "status", "is_resolved", "created_at")
     list_filter = ("status", "is_resolved", "category")
     search_fields = ("title", "description", "location")
@@ -73,29 +92,61 @@ class PostAdmin(admin.ModelAdmin):
                 level="warning",
             )
 
-    @admin.action(description="Reject selected pending posts")
+    @admin.action(
+        description="Reject selected pending posts",
+        permissions=["change"]
+    )
     def reject_posts(self, request, queryset):
         posts = queryset.filter(status="pending")
-        count = 0
 
-        for post in posts:
-            post.status = "rejected"
-            post.save(update_fields=["status"])
-            self.log_change(request, post, "Rejected pending post.")
-            count += 1
-
-        if count:
+        if not posts.exists():
             self.message_user(
                 request,
-                f"{count} pending post(s) rejected.",
-                level="success",
-            )
-        else:
-            self.message_user(
-                request,
-                "No posts changed. Only posts marked Pending Review can be rejected.",
+                "No pending posts were selected.",
                 level="warning",
             )
+            return
+
+        if request.POST.get("confirm_reject") == "yes":
+            reason = request.POST.get("rejection_reason", "").strip()
+
+            if reason:
+                count = 0
+
+                for post in posts:
+                    post.status = "rejected"
+                    post.rejection_reason = reason
+                    post.save(update_fields=["status", "rejection_reason"])
+
+                    self.log_change(
+                        request,
+                        post,
+                        f"Rejected post. Reason: {reason}"
+                    )
+                    count += 1
+
+                self.message_user(
+                    request,
+                    f"{count} post(s) rejected.",
+                    level="success",
+                )
+                return
+
+        return TemplateResponse(
+            request,
+            "admin/board/post/confirm_reject.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Reject Selected Posts",
+                "opts": self.model._meta,
+                "posts": posts,
+                "error": (
+                    "A rejection reason is required."
+                    if request.POST.get("confirm_reject") == "yes"
+                    else ""
+                ),
+            },
+        )
 
 
 
@@ -140,8 +191,15 @@ class PostReportAdmin(admin.ModelAdmin):
                 "No pending reports were selected.",
                 level="warning",
             )
-
-    @admin.action(description="Hide reported posts (remove from public view)")
+    def has_hide_reported_posts_permission(self, request):
+        return (
+            request.user.has_perm("board.change_post")
+            and request.user.has_perm("board.change_postreport")
+        )
+    @admin.action(
+        description="Hide reported posts (remove from public view)",
+        permissions=["hide_reported_posts"]
+    )
     def hide_reported_posts(self, request, queryset):
         reports = queryset.filter(status="pending")
 
@@ -153,7 +211,9 @@ class PostReportAdmin(admin.ModelAdmin):
             )
             return
 
-        if request.POST.get("confirm_hide") != "yes":
+        reason = request.POST.get("rejection_reason", "").strip()
+
+        if request.POST.get("confirm_hide") != "yes" or not reason:
             return TemplateResponse(
                 request,
                 "admin/board/postreport/confirm_hide.html",
@@ -162,6 +222,11 @@ class PostReportAdmin(admin.ModelAdmin):
                     "title": "Confirm hiding reported posts",
                     "opts": self.model._meta,
                     "reports": reports.select_related("post"),
+                    "error": (
+                        "A rejection reason is required."
+                        if request.POST.get("confirm_hide") == "yes"
+                        else ""
+                    ),
                 },
             )
 
@@ -172,7 +237,8 @@ class PostReportAdmin(admin.ModelAdmin):
 
             if post.status == "approved":
                 post.status = "rejected"
-                post.save(update_fields=["status"])
+                post.rejection_reason = reason
+                post.save(update_fields=["status", "rejection_reason"])
                 self.log_change(
                     request,
                     report,
