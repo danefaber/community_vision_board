@@ -1,39 +1,38 @@
+{% extends "board/base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Post - Community Vision Board</title>
-</head>
-<body>
+{% block title %}Edit Post | Community Vision Board{% endblock %}
+
+{% block content %}
+
+<div class="content-card">
+
     <h1>Edit Your Post</h1>
 
-{% if post.status == "rejected" %}
-    <div style="background-color: #ffe5e5; padding: 15px; border: 1px solid #cc0000; margin-bottom: 15px;">
-        <h3>Your post was rejected.</h3>
+    {% if post.status == "rejected" %}
+        <div style="background-color: #ffe5e5; padding: 15px; border: 1px solid #cc0000; border-radius: 6px; margin-bottom: 15px;">
+            <h3 style="margin-top: 0;">Your post was rejected.</h3>
 
-        {% if post.rejection_reason %}
-            <p>
-                <strong>Reason:</strong>
-                {{ post.rejection_reason }}
+            {% if post.rejection_reason %}
+                <p>
+                    <strong>Reason:</strong>
+                    {{ post.rejection_reason }}
+                </p>
+            {% endif %}
+
+            <p style="margin-bottom: 0;">
+                You can update your post below and
+                submit it for another moderator review.
             </p>
-        {% endif %}
-
-        <p>
-            You can update your post below and
-            submit it for another moderator review.
-        </p>
-    </div>
-{% endif %}
+        </div>
+    {% endif %}
 
     {% if post.is_resolved %}
-    <p><strong>This post has been marked as resolved.</strong></p>
+        <p><strong>This post has been marked as resolved.</strong></p>
     {% elif post.status == "approved" %}
-    <form method="post" action="{% url 'board:resolve_post' post.edit_token %}">
-        {% csrf_token %}
-        <button type="submit">Mark as Resolved</button>
-    </form>
+        <form method="post" action="{% url 'board:resolve_post' post.edit_token %}">
+            {% csrf_token %}
+            <button type="submit">Mark as Resolved</button>
+        </form>
     {% endif %}
 
     <p>
@@ -41,12 +40,6 @@
         Changes will be sent to a moderator for approval
         before appearing publicly.
     </p>
-
-    {% if messages %}
-        {% for message in messages %}
-            <p>{{ message }}</p>
-        {% endfor %}
-    {% endif %}
 
     <form method="post">
         {% csrf_token %}
@@ -60,5 +53,7 @@
         Keep your private edit link safe.
         Anyone with the link can edit this post.
     </p>
-</body>
-</html>
+
+</div>
+
+{% endblock %}

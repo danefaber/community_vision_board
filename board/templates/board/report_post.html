@@ -1,46 +1,43 @@
+{% extends "board/base.html" %}
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Report Post</title>
-</head>
-<body>
-    <main>
-        <h1>Report Post</h1>
+{% block title %}Report Post | Community Vision Board{% endblock %}
 
-        <h2>{{ post.title }}</h2>
+{% block content %}
 
-        <p>
-            Please explain why you are reporting this post.
-            A moderator will review your report before
-            deciding whether the post should be hidden.
-        </p>
+<div class="content-card">
 
-        {% if messages %}
-            {% for message in messages %}
-                <p>{{ message }}</p>
-            {% endfor %}
-        {% endif %}
+    <h1>Report Post</h1>
 
-        <form method="post">
-            {% csrf_token %}
+    <h2>{{ post.title }}</h2>
 
-            {{ form.as_p }}
+    <p>
+        Please explain why you are reporting this post.
+        A moderator will review your report before
+        deciding whether the post should be hidden.
+    </p>
 
-            <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+    <form method="post">
+        {% csrf_token %}
 
-            <div class="g-recaptcha"
-                 data-sitekey="{{ recaptcha_site_key }}">
-            </div>
+        {{ form.as_p }}
 
-            <br>
+        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 
-            <button type="submit">
-                Submit Report
-            </button>
-        </form>
-    </main>
-</body>
-</html>
+        <div class="g-recaptcha"
+             data-sitekey="{{ recaptcha_site_key }}">
+        </div>
+
+        <br>
+
+        <button type="submit">
+            Submit Report
+        </button>
+    </form>
+
+</div>
+
+<p>
+    <a href="{% url 'board:home' %}">Back to Home</a>
+</p>
+
+{% endblock %}
