@@ -265,6 +265,8 @@ def subscribe(request):
             if not subscriber.active:
                 subscriber.active = True
                 subscriber.save(update_fields=["active"])
+            # Subscribing again replaces their category choices.
+            subscriber.categories.set(form.cleaned_data["categories"])
 
             return redirect("board:subscribed")
     else:
