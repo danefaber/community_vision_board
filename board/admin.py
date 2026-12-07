@@ -107,7 +107,10 @@ class PostAdmin(admin.ModelAdmin):
                 "No approved, unresolved posts were selected.",
                 level="warning",
             )
-    @admin.action(description="Approve selected pending posts")
+    @admin.action(
+        description="Approve selected pending posts",
+        permissions=["change"],
+    )
     def approve_posts(self, request, queryset):
         posts = queryset.filter(status="pending")
         count = 0
@@ -132,7 +135,7 @@ class PostAdmin(admin.ModelAdmin):
 
     @admin.action(
         description="Reject selected pending posts",
-        permissions=["change"]
+        permissions=["change"],
     )
     def reject_posts(self, request, queryset):
         posts = queryset.filter(status="pending")
@@ -224,7 +227,10 @@ class PostReportAdmin(admin.ModelAdmin):
             obj.post.title,
         )
 
-    @admin.action(description="Dismiss reports (keep posts visible)")
+    @admin.action(
+        description="Dismiss reports (keep posts visible)",
+        permissions=["change"],
+    )
     def dismiss_reports(self, request, queryset):
         reports = queryset.filter(status="pending")
         count = 0
