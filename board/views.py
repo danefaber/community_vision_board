@@ -229,8 +229,22 @@ def submit_post_view(request):
         form = PostForm(request.POST)
 
         if form.is_valid():
+
+            def save_post():
+                post = form.save()
+
+                # Create an event if a start date was provided
+                if form.cleaned_data["event_start"]:
+                    Event.objects.create(
+                        post=post,
+                        start_time=form.cleaned_data["event_start"],
+                        end_time=form.cleaned_data["event_end"]
+                    )
+
+                return post
+
             try:
-                post = submit_post(request, lambda: form.save())
+                post = submit_post(request, save_post)
             except CaptchaVerificationFailed:
                 form.add_error(None, "Please complete the CAPTCHA.")
             except PostRateLimitExceeded:
