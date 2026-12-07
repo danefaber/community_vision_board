@@ -92,6 +92,27 @@ def edit_post(request, token):
         }
     )
 
+@require_http_methods(["POST"])
+def resolve_post(request, token):
+    post = get_object_or_404(Post, edit_token=token)
+
+    if post.status != "approved":
+        messages.warning(
+            request,
+            "Only approved posts can be marked as resolved."
+        )
+    elif post.is_resolved:
+        messages.info(request, "This post is already resolved.")
+    else:
+        post.is_resolved = True
+        post.save(update_fields=["is_resolved"])
+
+        messages.success(
+            request,
+            "Your post has been marked as resolved."
+        )
+
+    return redirect("board:edit_post", token=post.edit_token)
 
 def calendar_page(request):
     return render(request, "board/calendar.html")

@@ -22,8 +22,34 @@ class PostAdmin(admin.ModelAdmin):
     search_fields = ("title", "description", "location")
     ordering = ("created_at",)
     readonly_fields = ("created_at", "resolved_at")
-    actions = ("approve_posts", "reject_posts")
+    actions = ("approve_posts", "reject_posts", "resolve_posts")
 
+    @admin.action(description="Mark selected posts as resolved", permissions=["change"])
+    def resolve_posts(self, request, queryset):
+        posts = queryset.filter(
+            status="approved",
+            is_resolved=False,
+        )
+        count = 0
+
+        for post in posts:
+            post.is_resolved = True
+            post.save(update_fields=["is_resolved"])
+            self.log_change(request, post, "Marked post as resolved.")
+            count += 1
+
+        if count:
+            self.message_user(
+                request,
+                f"{count} post(s) marked as resolved.",
+                level="success",
+            )
+        else:
+            self.message_user(
+                request,
+                "No approved, unresolved posts were selected.",
+                level="warning",
+            )
     @admin.action(description="Approve selected pending posts")
     def approve_posts(self, request, queryset):
         posts = queryset.filter(status="pending")

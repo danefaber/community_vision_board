@@ -9,6 +9,15 @@
 <body>
     <h1>Edit Your Post</h1>
 
+    {% if post.is_resolved %}
+    <p><strong>This post has been marked as resolved.</strong></p>
+    {% elif post.status == "approved" %}
+    <form method="post" action="{% url 'board:resolve_post' post.edit_token %}">
+        {% csrf_token %}
+        <button type="submit">Mark as Resolved</button>
+    </form>
+    {% endif %}
+
     <p>
         Update your post information below.
         Changes will be sent to a moderator for approval

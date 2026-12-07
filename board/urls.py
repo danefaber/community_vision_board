@@ -19,6 +19,11 @@ urlpatterns = [
         views.edit_post,
         name="edit_post",
     ),
+        path(
+        "posts/edit/<uuid:token>/resolve/",
+        views.resolve_post,
+        name="resolve_post",
+    ),
     path("calendar/", views.calendar_page, name="calendar"),
     path("calendar/events/", views.calendar_events, name="calendar_events"),
     path(
