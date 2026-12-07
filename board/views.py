@@ -1,9 +1,12 @@
 from django.contrib import messages
 from django.http import JsonResponse
 from django.conf import settings
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.views.decorators.http import require_http_methods
+from django.utils import timezone
+from datetime import datetime, timedelta
 
 from .edit_forms import PostEditForm
 from .edit_links import send_edit_link
@@ -190,12 +193,46 @@ def calendar_events(request):
     return JsonResponse(data, safe=False)
   
   
-def home(request):
-    # Get approved posts, newest first
-    posts = Post.objects.public().order_by("-created_at")
 
-    # Get all categories
+def home(request):
+    posts = Post.objects.public()
     categories = Category.objects.all()
+
+    q = request.GET.get("q", "").strip()
+    category = request.GET.get("category", "")
+    date = request.GET.get("date", "")
+    location = request.GET.get("location", "").strip()
+
+    # Search by keyword
+    if q:
+        posts = posts.filter(
+            Q(title__icontains=q) |
+            Q(description__icontains=q) |
+            Q(location__icontains=q)
+        )
+
+    # Filter by category
+    if category:
+        posts = posts.filter(category_id=category)
+
+    # Filter by event date
+    if date:
+        try:
+            start = timezone.make_aware(datetime.strptime(date, "%Y-%m-%d"))
+            end = start + timedelta(days=1)
+
+            posts = posts.filter(
+                event__start_time__gte=start,
+                event__start_time__lt=end
+            )
+        except ValueError:
+            posts = posts.none()
+
+    # Filter by location
+    if location:
+        posts = posts.filter(location__icontains=location)
+
+    posts = posts.order_by("-created_at")
 
     return render(
         request,
@@ -203,6 +240,10 @@ def home(request):
         {
             "posts": posts,
             "categories": categories,
+            "q": q,
+            "selected_category": category,
+            "date": date,
+            "location": location,
         }
     )
   
