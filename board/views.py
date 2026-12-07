@@ -147,7 +147,11 @@ def resolve_post(request, token):
     return redirect("board:edit_post", token=post.edit_token)
 
 def calendar_page(request):
-    return render(request, "board/calendar.html")
+    return render(
+        request,
+        "board/calendar.html",
+        {"categories": Category.objects.order_by("name")},
+    )
 
 def completed_events(request):
     events = Event.objects.filter(
@@ -173,6 +177,11 @@ def completed_events(request):
 def calendar_events(request):
     # Only events whose post is approved
     events = Event.objects.filter(post__in=Post.objects.public()).select_related("post")
+
+    # Optional ?category=<id> filter from the dropdown on the calendar page
+    category = request.GET.get("category", "")
+    if category.isdigit():
+        events = events.filter(post__category_id=int(category))
 
     data = []
     for event in events:

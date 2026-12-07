@@ -4,12 +4,23 @@
 <h1>Community Calendar</h1>
 <p>Approved community events. Click an event to see the full post.</p>
 
+<p>
+  <label for="category-filter">Category:</label>
+  <select id="category-filter">
+    <option value="">All categories</option>
+    {% for category in categories %}
+      <option value="{{ category.id }}">{{ category.name }}</option>
+    {% endfor %}
+  </select>
+</p>
+
 <div id="calendar"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.22/index.global.min.js"></script>
 <script>
   document.addEventListener("DOMContentLoaded", function () {
     var calendarEl = document.getElementById("calendar");
+    var categoryFilter = document.getElementById("category-filter");
 
     var calendar = new FullCalendar.Calendar(calendarEl, {
       initialView: "dayGridMonth",
@@ -19,11 +30,21 @@
         center: "title",
         right: "dayGridMonth,timeGridWeek,listMonth"
       },
-      events: "{% url 'board:calendar_events' %}",
+      events: {
+        url: "{% url 'board:calendar_events' %}",
+        // Re-read on every fetch so the selected category is always sent
+        extraParams: function () {
+          return categoryFilter.value ? { category: categoryFilter.value } : {};
+        }
+      },
       noEventsContent: "No approved events yet."
     });
 
     calendar.render();
+
+    categoryFilter.addEventListener("change", function () {
+      calendar.refetchEvents();
+    });
   });
 </script>
 <p>
